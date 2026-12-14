@@ -229,6 +229,237 @@ document.getElementById('play').onclick=async()=>{
  step=0;
  document.getElementById('status').textContent='🎶 Playing Gospel accompaniment...';
  tick();
+ timer=set<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sing2Beat Gospel Studio</title>
+
+<style>
+body {
+  margin:0;
+  background:#10101d;
+  color:white;
+  font-family:Arial,sans-serif;
+}
+header {
+  background:#201b38;
+  padding:22px;
+  text-align:center;
+}
+h1 {color:#c6a5ff;margin:0}
+main {max-width:850px;margin:auto;padding:18px}
+.card {
+  background:#211f32;
+  padding:18px;
+  border-radius:14px;
+  margin:15px 0;
+}
+input,select,button {
+  padding:13px;
+  border-radius:8px;
+  border:0;
+  margin:5px 0;
+  font-size:15px;
+}
+input,select {background:#353149;color:white;max-width:100%}
+button {
+  background:#8054dc;
+  color:white;
+  cursor:pointer;
+}
+button:hover {background:#986cf0}
+.instrument {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  border-bottom:1px solid #444;
+  padding:12px 0;
+  flex-wrap:wrap;
+}
+input[type=range] {width:120px}
+.play {background:#22a477;font-size:19px}
+.stop {background:#d34c60}
+.small {color:#c3bad9;font-size:13px}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>🎵 Sing2Beat</h1>
+<p>AI Gospel Music Studio</p>
+</header>
+
+<main>
+
+<div class="card">
+<h2>🎼 Song Studio</h2>
+<input id="song" placeholder="Enter Gospel song name">
+<br>
+<label>Musical key:</label>
+<select id="key">
+<option>C</option><option>D</option><option>E</option>
+<option>F</option><option>G</option><option>A</option>
+<option>B</option>
+</select>
+<br>
+<label>Tempo:</label>
+<input id="tempo" type="number" value="90" min="40" max="200">
+<br>
+<label>Chord progression:</label>
+<input id="chords" style="width:90%"
+value="C G Am F">
+<p class="small">Enter chords separated by spaces.</p>
+</div>
+
+<div class="card">
+<h2>🎹 Your Gospel Band</h2>
+
+<div class="instrument">
+<span>🎹 Keyboard</span>
+<select id="keyboard">
+<option value="piano">Grand Piano</option>
+<option value="strings">Strings</option>
+<option value="organ">Church Organ</option>
+<option value="pad">Worship Pads</option>
+</select>
+<input type="checkbox" id="keyOn" checked>
+</div>
+
+<div class="instrument">
+<span>🥁 Drum Set</span>
+<label><input type="checkbox" id="drumOn"> ON</label>
+</div>
+
+<div class="instrument">
+<span>🎸 Guitar</span>
+<select id="guitar">
+<option value="acoustic">Acoustic Guitar</option>
+<option value="electric">Electric Guitar</option>
+</select>
+<label><input type="checkbox" id="guitarOn"> ON</label>
+</div>
+
+<div class="instrument">
+<span>🎸 Bass Guitar</span>
+<label><input type="checkbox" id="bassOn"> ON</label>
+</div>
+
+</div>
+
+<div class="card">
+<h2>🎚️ Instrument Volume</h2>
+<p>Keyboard <input id="keyVol" type="range" min="0" max="100" value="65"></p>
+<p>Drums <input id="drumVol" type="range" min="0" max="100" value="55"></p>
+<p>Guitar <input id="guitarVol" type="range" min="0" max="100" value="50"></p>
+<p>Bass <input id="bassVol" type="range" min="0" max="100" value="60"></p>
+</div>
+
+<div class="card">
+<h2>🎧 Music Controls</h2>
+<button class="play" id="play">▶ PLAY</button>
+<button class="stop" id="stop">■ STOP</button>
+<p id="status">Ready to play.</p>
+</div>
+
+<div class="card">
+<h2>🎤 Live Singing</h2>
+<p class="small">Microphone pitch detection is planned for the next development stage.</p>
+<button disabled>Microphone – Coming soon</button>
+</div>
+
+</main>
+
+<script>
+let ctx, timer, step=0, chords=[], playing=false;
+
+const notes={
+ C:261.63,D:293.66,E:329.63,F:349.23,
+ G:392,A:440,B:493.88
+};
+
+function frequency(note) {
+ const match=note.match(/^([A-G])(#|b)?(m)?/i);
+ if(!match) return 261.63;
+ const names=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+ let index=names.indexOf(match[1].toUpperCase()+(match[2]||''));
+ if(index<0) index=0;
+ if(match[3]) index+=3;
+ return 261.63*Math.pow(2,(index-0)/12);
+}
+
+function sound(freq,duration,type,volume) {
+ if(!ctx) return;
+ const osc=ctx.createOscillator();
+ const gain=ctx.createGain();
+ osc.type=type;
+ osc.frequency.value=freq;
+ gain.gain.setValueAtTime(0.001,ctx.currentTime);
+ gain.gain.exponentialRampToValueAtTime(Math.max(0.001,volume),ctx.currentTime+0.025);
+ gain.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+duration);
+ osc.connect(gain);
+ gain.connect(ctx.destination);
+ osc.start();
+ osc.stop(ctx.currentTime+duration+0.05);
+}
+
+function chordNotes(chord) {
+ const root=frequency(chord);
+ const minor=/m/.test(chord);
+ return [root,root*(minor?1.1892:1.2599),root*1.4983];
+}
+
+function playChord(chord) {
+ const vol=Number(document.getElementById('keyVol').value)/100;
+ if(document.getElementById('keyOn').checked) {
+ const mode=document.getElementById('keyboard').value;
+ const type=mode==='organ'?'square':'sine';
+ const duration=mode==='pad'?0.85:0.55;
+ chordNotes(chord).forEach(f=>{
+ sound(f,duration,type,vol*0.055);
+ });
+ }
+ if(document.getElementById('guitarOn').checked) {
+ chordNotes(chord).forEach(f=>{
+ sound(f*2,0.22,'triangle',
+ Number(document.getElementById('guitarVol').value)/1800);
+ });
+ }
+ if(document.getElementById('bassOn').checked) {
+ sound(frequency(chord)/2,0.4,'triangle',
+ Number(document.getElementById('bassVol').value)/1500);
+ }
+}
+
+function drums() {
+ const vol=Number(document.getElementById('drumVol').value)/100;
+ if(step%4===0) sound(65,0.13,'sine',vol*0.3);
+ if(step%4===2) sound(180,0.1,'triangle',vol*0.12);
+}
+
+function tick() {
+ if(!playing) return;
+ if(step%4===0) {
+ playChord(chords[Math.floor(step/4)%chords.length]);
+ }
+ if(document.getElementById('drumOn').checked) drums();
+ step++;
+}
+
+document.getElementById('play').onclick=async()=>{
+ if(playing)return;
+ if(!ctx)ctx=new(window.AudioContext||window.webkitAudioContext)();
+ if(ctx.state==='suspended')await ctx.resume();
+ chords=document.getElementById('chords').value.trim().split(/\s+/);
+ if(!chords.length)return;
+ let bpm=Math.min(200,Math.max(40,Number(document.getElementById('tempo').value)||90));
+ playing=true;
+ step=0;
+ document.getElementById('status').textContent='🎶 Playing Gospel accompaniment...';
+ tick();
  timer=setInterval(tick,60000/bpm);
 };
 
@@ -240,6 +471,15 @@ document.getElementById('stop').onclick=()=>{
 </script>
 
 </body>
-</html>
+</html>Interval(tick,60000/bpm);
+};
 
-Copy it how it is don't change anything i want to copy it somewhere
+document.getElementById('stop').onclick=()=>{
+ playing=false;
+ clearInterval(timer);
+ document.getElementById('status').textContent='Stopped.';
+};
+</script>
+
+</body>
+</html>
